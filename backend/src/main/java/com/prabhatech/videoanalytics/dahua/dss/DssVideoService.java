@@ -6,6 +6,7 @@ import com.prabhatech.videoanalytics.common.exception.BadRequestException;
 import com.prabhatech.videoanalytics.common.exception.ResourceNotFoundException;
 import com.prabhatech.videoanalytics.dahua.DahuaProperties;
 import com.prabhatech.videoanalytics.dahua.dss.dto.RecordingDto;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +35,28 @@ public class DssVideoService {
     public String getLiveStreamUrl(Long cameraId, int streamType) {
         Camera camera = requireDssCamera(cameraId);
         return getLiveFlvUrl(camera.getDahuaChannelId(), streamType);
+    }
+
+    public void relayLiveStream(Long cameraId, int streamType, HttpServletResponse response) {
+        if (streamType < 1 || streamType > 3) {
+            throw new BadRequestException("Invalid DSS stream type");
+        }
+        URI uri;
+        try {
+            uri = URI.create(getLiveStreamUrl(cameraId, streamType));
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_GATEWAY);
+            return;
+        }
+        String host = uri.getHost();
+        String dssHost = URI.create(properties.getBaseUrl()).getHost();
+        if (host == null || uri.getUserInfo() != null || uri.getFragment() != null
+                || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                || !(host.equalsIgnoreCase(dssHost) || host.equalsIgnoreCase(properties.getMediaHost()))) {
+            response.setStatus(HttpServletResponse.SC_BAD_GATEWAY);
+            return;
+        }
+        httpClient.relayLiveFlv(uri, response);
     }
 
     /**

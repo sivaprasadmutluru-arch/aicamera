@@ -62,6 +62,18 @@ were verified against a mock server that reproduces the documented request/respo
 (including the MD5 login signature, checked against the worked example in section 5.1.1 of the DSS
 doc). Point `app.dahua.base-url` at a real DSS box and set `app.dahua.enabled=true` to go live.
 
+For a site deployment, set `DAHUA_BASE_URL` to the DSS API URL and configure the DSS service
+account through `DAHUA_USERNAME` and `DAHUA_PASSWORD`. Set `DAHUA_CALLBACK_BASE_URL` to the
+backend URL reachable **from DSS**. The backend appends `/api/integrations/dahua/events`.
+Both Compose deployments read these settings from the shell or the Compose project's `.env`.
+
+Verify that the backend can log in and sync channels over the site network. From the dashboard,
+open a synced channel's live view and play a known recording. Live video goes through the backend.
+The backend must reach the media address returned by DSS. Set `DAHUA_MEDIA_HOST` to the media
+server hostname or IP if it differs from the DSS API host. The browser connects directly to the
+DSS media address for recorded playback. Verify an agreed test alarm arrives in the dashboard with
+its snapshot to check the network path from DSS back to the backend.
+
 ### DSS platform path (primary — `com.prabhatech.videoanalytics.dahua.dss`)
 
 Matches "Dahua Video Management System (VMS)" in the proposal. All pieces run as scheduled
@@ -94,8 +106,9 @@ restricted per user via `POST /api/users/{id}/cameras`.
 
 ## Live video & recorded playback
 
-- `GET /api/cameras/{id}/live-stream` — HTTP-FLV live view via DSS (section 3.4.4), played in the
-  frontend with flv.js. DSS-linked cameras only (needs `dahuaChannelId`).
+- `GET /api/cameras/{id}/live-stream/video` streams DSS HTTP-FLV video to authenticated dashboard
+  users. The player uses flv.js. The legacy `GET /api/cameras/{id}/live-stream` URL API is also
+  available. Both require a DSS-linked camera with a `dahuaChannelId`.
 - `GET /api/cameras/{id}/recordings` + `GET /api/cameras/{id}/recordings/playback-url` — recording
   search (section 3.5.1) and HLS playback URL (section 3.5.4), played with hls.js/native HLS.
 - Direct-device cameras (no DSS) have no equivalent — Dahua's classic API only exposes RTSP for

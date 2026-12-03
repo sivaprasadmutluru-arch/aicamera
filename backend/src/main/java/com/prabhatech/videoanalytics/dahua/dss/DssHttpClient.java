@@ -1,6 +1,7 @@
 package com.prabhatech.videoanalytics.dahua.dss;
 
 import com.prabhatech.videoanalytics.dahua.DahuaProperties;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Map;
@@ -34,11 +36,15 @@ import java.util.Map;
 public class DssHttpClient {
 
     private final RestClient restClient;
+    private final RestClient mediaClient;
 
     public DssHttpClient(DahuaProperties properties) {
         this.restClient = RestClient.builder()
                 .baseUrl(properties.getBaseUrl() != null ? properties.getBaseUrl() : "")
-                .requestFactory(trustAllRequestFactory())
+                .requestFactory(trustAllRequestFactory(true))
+                .build();
+        this.mediaClient = RestClient.builder()
+                .requestFactory(trustAllRequestFactory(false))
                 .build();
     }
 
@@ -71,18 +77,47 @@ public class DssHttpClient {
                 .exchange((request, response) -> (Map<String, Object>) response.bodyTo(Map.class));
     }
 
-    private static SimpleClientHttpRequestFactory trustAllRequestFactory() {
+    void relayLiveFlv(URI uri, HttpServletResponse downstream) {
+        try {
+            mediaClient.get().uri(uri).exchange((request, upstream) -> {
+                if (upstream.getStatusCode().value() != HttpServletResponse.SC_OK) {
+                    downstream.setStatus(HttpServletResponse.SC_BAD_GATEWAY);
+                    return null;
+                }
+                downstream.setContentType("video/x-flv");
+                downstream.setHeader("Cache-Control", "no-store");
+                downstream.setHeader("X-Accel-Buffering", "no");
+                try (var video = upstream.getBody()) {
+                    video.transferTo(downstream.getOutputStream());
+                }
+                return null;
+            });
+        } catch (RuntimeException e) {
+            // The upstream URL can include a DSS token. Do not expose the exception or URL.
+            if (!downstream.isCommitted()) {
+                downstream.resetBuffer();
+                downstream.setStatus(HttpServletResponse.SC_BAD_GATEWAY);
+            }
+        }
+    }
+
+    private static SimpleClientHttpRequestFactory trustAllRequestFactory(boolean followRedirects) {
         SSLContext sslContext = trustAllSslContext();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
             @Override
             protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws IOException {
                 super.prepareConnection(connection, httpMethod);
+                if (!followRedirects) {
+                    connection.setInstanceFollowRedirects(false);
+                }
                 if (connection instanceof HttpsURLConnection https && sslContext != null) {
                     https.setSSLSocketFactory(sslContext.getSocketFactory());
                     https.setHostnameVerifier((hostname, session) -> true);
                 }
             }
         };
+        factory.setConnectTimeout(5_000);
+        factory.setReadTimeout(10_000);
         return factory;
     }
 

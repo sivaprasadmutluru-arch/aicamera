@@ -21,6 +21,9 @@ public class DahuaProperties {
     private String password;
     private boolean enabled;
 
+    /** Optional hostname of a separate DSS media server. */
+    private String mediaHost;
+
     /**
      * Public base URL of this backend, used to register the alarm subscription
      * callback with the DSS platform (section 3.6.1 Subscribe to Alarms).

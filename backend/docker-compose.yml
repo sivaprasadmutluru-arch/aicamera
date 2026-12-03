@@ -33,8 +33,14 @@ services:
       DAHUA_USERNAME: ${DAHUA_USERNAME:-admin}
       DAHUA_PASSWORD: ${DAHUA_PASSWORD:-admin}
       DAHUA_ENABLED: ${DAHUA_ENABLED:-false}
+      DAHUA_CALLBACK_BASE_URL: ${DAHUA_CALLBACK_BASE_URL:-}
+      DAHUA_MEDIA_HOST: ${DAHUA_MEDIA_HOST:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - backend_uploads:/app/uploads
     ports:
       - "8081:8081"
 
 volumes:
   postgres_data:
+  backend_uploads:

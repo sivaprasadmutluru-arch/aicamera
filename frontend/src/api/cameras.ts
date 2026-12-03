@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, API_BASE_URL } from "./client";
 import type { Camera, CameraStatus, RecordingStatus } from "../types";
 
 export interface CameraRequest {
@@ -36,6 +36,8 @@ export const camerasApi = {
   remove: (id: number) => api.delete<void>(`/cameras/${id}`),
   liveStreamUrl: (id: number, streamType = 1) =>
     api.get<{ streamUrl: string }>(`/cameras/${id}/live-stream?streamType=${streamType}`),
+  liveVideoUrl: (id: number, streamType = 1) =>
+    `${API_BASE_URL}/cameras/${id}/live-stream/video?streamType=${streamType}`,
   searchRecordings: (id: number, fromEpochSeconds: number, toEpochSeconds: number) =>
     api.get<Recording[]>(`/cameras/${id}/recordings?from=${fromEpochSeconds}&to=${toEpochSeconds}`),
   recordingPlaybackUrl: (id: number, recording: Recording) => {

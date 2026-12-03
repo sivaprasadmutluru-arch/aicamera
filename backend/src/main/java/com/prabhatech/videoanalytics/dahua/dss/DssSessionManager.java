@@ -85,10 +85,19 @@ public class DssSessionManager {
         if (!isLoggedIn()) {
             return;
         }
-        Map<String, Object> response = httpClient.put(KEEPALIVE_URI, Map.of("token", token), token);
-        if (response == null || (Integer) response.getOrDefault("code", 0) != 1000) {
-            log.warn("Dahua DSS keep-alive returned unexpected response: {}", response);
+        try {
+            Map<String, Object> response = httpClient.put(KEEPALIVE_URI, Map.of("token", token), token);
+            if (response != null && response.get("code") instanceof Number code && code.intValue() == 1000) {
+                return;
+            }
+            log.warn("Dahua DSS rejected the heartbeat, will re-login");
+        } catch (RuntimeException e) {
+            token = null;
+            credential = null;
+            throw e;
         }
+        token = null;
+        credential = null;
     }
 
     @SuppressWarnings("unchecked")

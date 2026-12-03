@@ -7,6 +7,7 @@ import com.prabhatech.videoanalytics.camera.service.CameraService;
 import com.prabhatech.videoanalytics.common.response.ApiResponse;
 import com.prabhatech.videoanalytics.dahua.dss.DssVideoService;
 import com.prabhatech.videoanalytics.dahua.dss.dto.RecordingDto;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -81,6 +82,12 @@ public class CameraController {
             @RequestParam(defaultValue = "1") int streamType) {
         String streamUrl = dssVideoService.getLiveStreamUrl(id, streamType);
         return ResponseEntity.ok(ApiResponse.success(Map.of("streamUrl", streamUrl)));
+    }
+
+    @GetMapping("/{id}/live-stream/video")
+    public void streamLiveVideo(@PathVariable Long id,
+            @RequestParam(defaultValue = "1") int streamType, HttpServletResponse response) {
+        dssVideoService.relayLiveStream(id, streamType, response);
     }
 
     /** Searches recorded footage for a camera within a time range (epoch seconds). */

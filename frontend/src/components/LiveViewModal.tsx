@@ -1,7 +1,7 @@
 import flvjs from "flv.js";
 import { useEffect, useRef, useState } from "react";
 import { camerasApi } from "../api/cameras";
-import { ApiError } from "../api/client";
+import { getToken } from "../api/client";
 import Modal from "./Modal";
 
 export default function LiveViewModal({
@@ -21,11 +21,10 @@ export default function LiveViewModal({
   useEffect(() => {
     let cancelled = false;
 
-    async function start() {
+    function start() {
       setLoading(true);
       setError(null);
       try {
-        const { streamUrl } = await camerasApi.liveStreamUrl(cameraId);
         if (cancelled || !videoRef.current) return;
 
         if (!flvjs.isSupported()) {
@@ -34,20 +33,29 @@ export default function LiveViewModal({
           return;
         }
 
-        const player = flvjs.createPlayer({ type: "flv", url: streamUrl, isLive: true });
+        const token = getToken();
+        if (!token) {
+          setError("Sign in to watch live video.");
+          setLoading(false);
+          return;
+        }
+        const player = flvjs.createPlayer(
+          { type: "flv", url: camerasApi.liveVideoUrl(cameraId), isLive: true },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
         player.attachMediaElement(videoRef.current);
         player.on(flvjs.Events.ERROR, (_type: string, detail: string) => {
           if (!cancelled) setError(`Playback error: ${detail}`);
         });
+        playerRef.current = player;
         player.load();
         Promise.resolve(player.play()).catch(() => {
           // autoplay can be blocked until the user interacts with the page; not a fatal error
         });
-        playerRef.current = player;
         setLoading(false);
-      } catch (err) {
+      } catch {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Failed to start live view");
+          setError("Failed to start live view");
           setLoading(false);
         }
       }
